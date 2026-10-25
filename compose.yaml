@@ -1,0 +1,12 @@
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment: 
+      POSTGRES_USER: app
+      POSTGRES_PASSWORD: local_dev
+      POSTGRES_DB: document_intelligence
+    ports:
+      - "127.0.0.1:5432:5432"
+  
+volumes:
+  postgres_data:

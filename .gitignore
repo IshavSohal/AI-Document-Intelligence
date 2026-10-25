@@ -1,0 +1,5 @@
+.env
+.venv/
+/documents/*
+uv.lock
+app/__pycache__
