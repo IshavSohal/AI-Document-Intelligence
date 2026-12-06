@@ -3,7 +3,6 @@ import psycopg
 import os
 from dotenv import load_dotenv
 from langchain_core.documents import Document
-import uuid
 from datetime import date
 import hashlib
 
@@ -49,15 +48,13 @@ def add_chunks(chunks: list[Document], embeddings: list[list[float]]):
 
             # Set the ID to be the hash of the content. Check if it already exists in the DB first
             id = hashlib.sha256(chunk.page_content.encode()).hexdigest()
-            check_dup = f"SELECT id FROM document_chunks where id='{id}'"
-
             with psycopg.connect(database_url) as conn:
                 cursor = conn.execute("SELECT id FROM document_chunks WHERE id = %s", (id,))
                 res = cursor.fetchone()
                 if res != None:
-                    raise Exception("Chunk already exists")
+                    raise Exception("ERROR: Chunk already exists")
 
-            title = chunk.metadata["title"] if chunk.metadata["title"] else chunk.metadata["source"] 
+            title = chunk.metadata["title"] if "title" in chunk.metadata else chunk.metadata["source"] 
             date_today = date.today()
 
             with psycopg.connect(database_url) as conn:
@@ -67,8 +64,24 @@ def add_chunks(chunks: list[Document], embeddings: list[list[float]]):
             print(e)
 
 
+# Perform semantic search (using cosine similarity) to find the 5 most relevant chunks for a given query.
+# NOTE: <=> returns cosine distance, hence the need to subtract
 def retrieve_chunks(query_embedding: list[float]):
-    return 0
-
-
+    try:
+        with psycopg.connect(database_url) as conn:
+            cursor = conn.execute(
+                """
+                SELECT document_name, page_number, content, 1 - (embedding <=> %s::vector) AS similarity
+                FROM document_chunks
+                ORDER BY embedding <=> %s::vector
+                LIMIT 5
+                """, 
+                (query_embedding, query_embedding)
+            )
+            res = cursor.fetchall()
+            if res == None:
+                raise Exception("ERROR: No chunks found")
+            return res
+    except Exception as e:
+        print(e)
 
